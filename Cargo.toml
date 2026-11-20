@@ -43,7 +43,7 @@ sha2 = "0.10.9"
 # ggml-cpu-skylakex.dll, ...) and the best one this CPU runs is loaded at run time. A static build
 # compiles it for the build machine (GGML_NATIVE): CI's AVX-512 runner, which crashed on CPUs
 # without AVX-512 (#58).
-transcribe-cpp = { version = "=0.2.4", default-features = false, features = ["dynamic-backends"] }
+transcribe-cpp = { version = "=0.4.2", default-features = false, features = ["dynamic-backends"] }
 tray-icon = { version = "0.24.1", default-features = false }
 windows = { version = "0.61.3", features = [
   "Wdk_System_SystemServices",

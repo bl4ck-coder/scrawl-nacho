@@ -1,0 +1,172 @@
+
+Dump of file C:\Users\nachi\Projects\scrawl-nacho\native\transcribe-0.4.2\bin\transcribe.dll
+
+File Type: DLL
+
+  Section contains the following exports for transcribe.dll
+
+    00000000 characteristics
+    FFFFFFFF time date stamp
+        0.00 version
+           1 ordinal base
+         147 number of functions
+         147 number of names
+
+    ordinal hint RVA      name
+
+          1    0 00014600 transcribe_abi_struct_align
+          2    1 00014650 transcribe_abi_struct_size
+          3    2 000146F0 transcribe_allowed_backends
+          4    3 00014710 transcribe_backend_available
+          5    4 00014740 transcribe_backend_init_params_init
+          6    5 0001AB90 transcribe_batch_detected_language
+          7    6 0001ABF0 transcribe_batch_full_text
+          8    7 0001AC50 transcribe_batch_get_segment
+          9    8 0001ADE0 transcribe_batch_get_speaker_segment
+         10    9 0001AEF0 transcribe_batch_get_timings
+         11    A 0001AFD0 transcribe_batch_get_token
+         12    B 0001B160 transcribe_batch_get_word
+         13    C 0001B2D0 transcribe_batch_n_results
+         14    D 0001B320 transcribe_batch_n_segments
+         15    E 0001B390 transcribe_batch_n_speaker_segments
+         16    F 0001B400 transcribe_batch_n_tokens
+         17   10 0001B470 transcribe_batch_n_words
+         18   11 0001B4D0 transcribe_batch_raw_text
+         19   12 0001B530 transcribe_batch_returned_timestamp_kind
+         20   13 0001B570 transcribe_batch_status
+         21   14 0001B5E0 transcribe_capabilities_init
+         22   15 0001B610 transcribe_close
+         23   16 0001B640 transcribe_detected_language
+         24   17 00014760 transcribe_device_count
+         25   18 00014780 transcribe_device_get
+         26   19 000147B0 transcribe_device_get_info
+         27   1A 000147F0 transcribe_device_info_init
+         28   1B 0001CF50 transcribe_diarize_get_info
+         29   1C 0001CF90 transcribe_diarize_get_segment
+         30   1D 0001D060 transcribe_diarize_get_timings
+         31   1E 0001D110 transcribe_diarize_info_init
+         32   1F 0001D130 transcribe_diarize_n_segments
+         33   20 0001D110 transcribe_diarize_params_init
+         34   21 0001D160 transcribe_diarize_run
+         35   22 0001D1B0 transcribe_diarize_session_free
+         36   23 0001D1E0 transcribe_diarize_session_init
+         37   24 0001D110 transcribe_diarize_session_params_init
+         38   25 0001C2D0 transcribe_diarize_set_abort_callback
+         39   26 00014820 transcribe_ext_check
+         40   27 0001B670 transcribe_full_text
+         41   28 0001B6A0 transcribe_get_model
+         42   29 0001B6B0 transcribe_get_segment
+         43   2A 0001B820 transcribe_get_speaker_segment
+         44   2B 0001B8F0 transcribe_get_timings
+         45   2C 0001B9B0 transcribe_get_token
+         46   2D 00124D00 transcribe_get_whisper_chunk_count
+         47   2E 00124D70 transcribe_get_whisper_chunk_trace
+         48   2F 0001BAE0 transcribe_get_word
+         49   30 00014850 transcribe_init_backends
+         50   31 00014880 transcribe_init_backends_default
+         51   32 000148A0 transcribe_init_backends_ex
+         52   33 00020AD0 transcribe_langid_candidate_init
+         53   34 00020AF0 transcribe_langid_get_candidate
+         54   35 00020C10 transcribe_langid_get_info
+         55   36 00020C50 transcribe_langid_get_result
+         56   37 0001D060 transcribe_langid_get_timings
+         57   38 00014CE0 transcribe_langid_info_init
+         58   39 00020CD0 transcribe_langid_label_code
+         59   3A 00020D40 transcribe_langid_label_index
+         60   3B 00020D80 transcribe_langid_label_name
+         61   3C 00014CE0 transcribe_langid_params_init
+         62   3D 0001D110 transcribe_langid_result_init
+         63   3E 00020DF0 transcribe_langid_run
+         64   3F 00020E40 transcribe_langid_session_free
+         65   40 00020E70 transcribe_langid_session_init
+         66   41 0001D110 transcribe_langid_session_params_init
+         67   42 0001C2D0 transcribe_langid_set_abort_callback
+         68   43 000148D0 transcribe_log_set
+         69   44 00014900 transcribe_model_accepts_ext_kind
+         70   45 00014920 transcribe_model_arch_string
+         71   46 00014950 transcribe_model_backend
+         72   47 00014970 transcribe_model_device
+         73   48 000149A0 transcribe_model_free
+         74   49 0001BBF0 transcribe_model_get_capabilities
+         75   4A 000149D0 transcribe_model_load_file
+         76   4B 00014A60 transcribe_model_load_params_init
+         77   4C 00014A80 transcribe_model_meta_val_str
+         78   4D 00014B50 transcribe_model_roles
+         79   4E 00014B60 transcribe_model_supports
+         80   4F 00014B90 transcribe_model_variant_string
+         81   50 0013A1C0 transcribe_moonshine_streaming_stream_ext_init
+         82   51 0001BC90 transcribe_n_segments
+         83   52 0001BCD0 transcribe_n_speaker_segments
+         84   53 0001BD10 transcribe_n_tokens
+         85   54 0001BD50 transcribe_n_words
+         86   55 0001BD80 transcribe_open
+         87   56 0006AEC0 transcribe_parakeet_buffered_stream_ext_init
+         88   57 0006AEF0 transcribe_parakeet_stream_ext_init
+         89   58 0001BE20 transcribe_print_timings
+         90   59 0001BF70 transcribe_raw_text
+         91   5A 0001BFA0 transcribe_reset_timings
+         92   5B 0001BFC0 transcribe_returned_timestamp_kind
+         93   5C 0001BFE0 transcribe_run
+         94   5D 0001C030 transcribe_run_batch
+         95   5E 0001C090 transcribe_run_params_init
+         96   5F 0001B5E0 transcribe_segment_init
+         97   60 0001C0D0 transcribe_session_free
+         98   61 0001C100 transcribe_session_get_limits
+         99   62 0001C240 transcribe_session_init
+        100   63 00014A60 transcribe_session_limits_init
+        101   64 00014CE0 transcribe_session_params_init
+        102   65 0001C2D0 transcribe_set_abort_callback
+        103   66 000C58B0 transcribe_sortformer_diarize_ext_init
+        104   67 00014A60 transcribe_speaker_segment_init
+        105   68 00014BB0 transcribe_status_string
+        106   69 0001C2E0 transcribe_stream_begin
+        107   6A 0001C320 transcribe_stream_feed
+        108   6B 0001C370 transcribe_stream_finalize
+        109   6C 0001C3B0 transcribe_stream_get_state
+        110   6D 0001C3C0 transcribe_stream_get_text
+        111   6E 0001C4D0 transcribe_stream_last_status
+        112   6F 0001C4E0 transcribe_stream_n_committed_segments
+        113   70 0001C4F0 transcribe_stream_n_committed_tokens
+        114   71 0001C500 transcribe_stream_n_committed_words
+        115   72 00014CE0 transcribe_stream_params_init
+        116   73 0001C510 transcribe_stream_reset
+        117   74 0001C540 transcribe_stream_revision
+        118   75 000147F0 transcribe_stream_text_init
+        119   76 0001C550 transcribe_stream_update_init
+        120   77 00014CE0 transcribe_timings_init
+        121   78 0001C550 transcribe_token_init
+        122   79 0001C580 transcribe_tokenize
+        123   7A 000230D0 transcribe_vad_get_info
+        124   7B 00023110 transcribe_vad_get_result
+        125   7C 000231B0 transcribe_vad_get_segment
+        126   7D 0001D060 transcribe_vad_get_timings
+        127   7E 0001D110 transcribe_vad_info_init
+        128   7F 00023240 transcribe_vad_params_init
+        129   80 00023280 transcribe_vad_probs
+        130   81 00014A60 transcribe_vad_result_init
+        131   82 000232A0 transcribe_vad_run
+        132   83 00014CE0 transcribe_vad_segment_init
+        133   84 000232F0 transcribe_vad_session_free
+        134   85 00023320 transcribe_vad_session_init
+        135   86 0001D110 transcribe_vad_session_params_init
+        136   87 0001C2D0 transcribe_vad_set_abort_callback
+        137   88 00023360 transcribe_vad_stream_feed
+        138   89 000233A0 transcribe_vad_stream_flush
+        139   8A 000233D0 transcribe_vad_stream_reset
+        140   8B 00014D00 transcribe_version
+        141   8C 00014D10 transcribe_version_commit
+        142   8D 000F3830 transcribe_voxtral_realtime_stream_ext_init
+        143   8E 0001C5E0 transcribe_was_aborted
+        144   8F 0001C5F0 transcribe_was_truncated
+        145   90 0001C550 transcribe_whisper_chunk_trace_init
+        146   91 00124EC0 transcribe_whisper_run_ext_init
+        147   92 0001C550 transcribe_word_init
+
+  Summary
+
+        B000 .data
+        9000 .pdata
+       4D000 .rdata
+        1000 .reloc
+        1000 .rsrc
+      19D000 .text
