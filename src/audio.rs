@@ -1,4 +1,5 @@
 use std::io::Cursor;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -13,6 +14,9 @@ pub struct RecordedAudio {
     pub wav_bytes: Vec<u8>,
     /// The transcription that ran while recording, if one did (`live_transcribe`).
     pub live: crate::live_transcribe::Slot,
+    /// Scrawl de Nacho: la transcripción con el modelo de Handy que corrió mientras grababa.
+    #[cfg(windows)]
+    pub handy: crate::handy::vivo::Slot,
 }
 
 pub struct AudioRecorder {
@@ -21,10 +25,19 @@ pub struct AudioRecorder {
     samples: Arc<Mutex<Vec<f32>>>,
     error: Arc<Mutex<Option<String>>>,
     live: Option<crate::live_transcribe::Live>,
+    #[cfg(windows)]
+    handy: Option<crate::handy::vivo::Vivo>,
 }
 
 impl AudioRecorder {
     pub fn start() -> Result<Self> {
+        Self::start_on(None)
+    }
+
+    /// Scrawl de Nacho: `point` es un punto (píxeles globales) del monitor que se graba, donde va
+    /// el overlay con el texto en vivo.
+    pub fn start_on(point: Option<(i32, i32)>) -> Result<Self> {
+        let _ = point;
         let started = std::time::Instant::now();
         let samples = Arc::new(Mutex::new(Vec::new()));
         let error = Arc::new(Mutex::new(None));
@@ -34,6 +47,10 @@ impl AudioRecorder {
         let worker = std::thread::Builder::new()
             .name("scrawl-audio".into())
             .spawn(move || {
+                // Depuración: un WAV de 16 kHz entra como si fuera el micrófono, en tiempo real.
+                if let Some(path) = std::env::var_os("SCRAWL_AUDIO_FILE") {
+                    return feed_file(&PathBuf::from(path), &worker_samples, &stop_receiver);
+                }
                 let stream =
                     Self::open_stream(worker_samples, worker_error).inspect_err(|error| {
                         crate::capture::scrawl_log(format!("Microphone startup failed: {error:#}"));
@@ -53,12 +70,22 @@ impl AudioRecorder {
                 })
                 .ok()
             });
+        #[cfg(windows)]
+        let handy = crate::handy::vivo::Vivo::arrancar(Arc::clone(&samples), point)
+            .inspect_err(|error| {
+                crate::capture::scrawl_log(format!(
+                    "Handy: no arranca ({error:#}); transcribe Scrawl como siempre"
+                ));
+            })
+            .ok();
         Ok(Self {
             worker: Some(worker),
             stop_sender: Some(stop_sender),
             samples,
             error,
             live,
+            #[cfg(windows)]
+            handy,
         })
     }
 
@@ -165,6 +192,10 @@ impl AudioRecorder {
     }
 
     pub fn stop(mut self) -> Result<RecordedAudio> {
+        #[cfg(windows)]
+        if let Some(handy) = self.handy.as_mut() {
+            handy.esconder();
+        }
         // Joining drops the stream and stops its callback before taking the buffer,
         // including a stop requested while the device was still being initialized.
         self.join_worker()?;
@@ -194,6 +225,8 @@ impl AudioRecorder {
             duration_ms,
             wav_bytes,
             live: crate::live_transcribe::Slot::new(self.live.take()),
+            #[cfg(windows)]
+            handy: crate::handy::vivo::Slot::new(self.handy.take()),
         })
     }
 }
@@ -202,6 +235,37 @@ impl Drop for AudioRecorder {
     fn drop(&mut self) {
         let _ = self.join_worker();
     }
+}
+
+/// `SCRAWL_AUDIO_FILE`: mete un WAV de 16 kHz mono en el buffer como si fuera el micrófono, de a
+/// 10 ms y en tiempo real; cuando se acaba sigue con silencio hasta que se corta la grabación.
+fn feed_file(
+    path: &std::path::Path,
+    samples: &Arc<Mutex<Vec<f32>>>,
+    stop: &std::sync::mpsc::Receiver<()>,
+) -> Result<()> {
+    let bytes = std::fs::read(path).with_context(|| format!("SCRAWL_AUDIO_FILE {}", path.display()))?;
+    let audio = decode_wav_16k(&bytes)?;
+    crate::capture::scrawl_log(format!(
+        "Microphone: SCRAWL_AUDIO_FILE {} ({} ms)",
+        path.display(),
+        audio.len() as u64 * 1000 / u64::from(SAMPLE_RATE)
+    ));
+    let started = std::time::Instant::now();
+    let silence = [0.0_f32; 160];
+    for i in 0_u64.. {
+        let chunk = audio.chunks(160).nth(i as usize).unwrap_or(&silence);
+        if let Ok(mut out) = samples.lock() {
+            out.extend_from_slice(chunk);
+        }
+        let due = std::time::Duration::from_millis((i + 1) * 10);
+        let wait = due.saturating_sub(started.elapsed());
+        match stop.recv_timeout(wait) {
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            _ => break,
+        }
+    }
+    Ok(())
 }
 
 fn device_name(device: &cpal::Device) -> Option<String> {
@@ -272,6 +336,8 @@ pub fn recorded_audio_from_wav(wav_bytes: Vec<u8>) -> Result<RecordedAudio> {
         duration_ms: sample_count as u64 * 1_000 / u64::from(SAMPLE_RATE),
         wav_bytes,
         live: Default::default(),
+        #[cfg(windows)]
+        handy: Default::default(),
     })
 }
 
@@ -412,6 +478,8 @@ mod tests {
             samples,
             error: Arc::new(Mutex::new(None)),
             live: None,
+            #[cfg(windows)]
+            handy: None,
         }
         .stop()
         .unwrap();
@@ -432,6 +500,8 @@ mod tests {
             samples: Arc::new(Mutex::new(samples)),
             error: Arc::new(Mutex::new(Some("Device disconnected".into()))),
             live: None,
+            #[cfg(windows)]
+            handy: None,
         };
         assert_eq!(recorder(vec![0.1; 160]).stop().unwrap().sample_count, 160);
         assert!(recorder(Vec::new()).stop().is_err());
@@ -445,6 +515,8 @@ mod tests {
             samples: Arc::new(Mutex::new(Vec::new())),
             error: Arc::new(Mutex::new(None)),
             live: None,
+            #[cfg(windows)]
+            handy: None,
         };
         assert!(
             recorder

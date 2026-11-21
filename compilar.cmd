@@ -14,6 +14,8 @@ set "INCLUDE=%VC%\include;%SDK%\include\ucrt;%SDK%\include\um;%SDK%\include\shar
 set "RC=C:\Users\nachi\Apps\winsdk\rc\rc.exe"
 set "GPUI_FXC_PATH=C:\Users\nachi\Apps\winsdk\fxc\fxc.exe"
 set "TRANSCRIBE_DIR=%~dp0native\transcribe-0.4.2"
+rem Los ejecutables (y los de prueba) buscan las DLL de transcribe.cpp en el PATH.
+set "PATH=%TRANSCRIBE_DIR%in;%PATH%"
 cd /d "%~dp0"
 if "%1"=="test" (cargo test --release -j 6 %2 %3 %4 %5 %6) else (cargo build --release -j 6)
 exit /b %ERRORLEVEL%

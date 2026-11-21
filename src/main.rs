@@ -20,6 +20,8 @@ mod handoff;
 #[cfg_attr(target_os = "windows", path = "win/helper.rs")]
 mod helper;
 mod hex;
+#[cfg(windows)]
+mod handy;
 mod icons;
 mod inbox;
 mod ingest_http;

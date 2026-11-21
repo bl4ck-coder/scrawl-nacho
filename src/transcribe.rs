@@ -137,6 +137,26 @@ pub fn transcribe(wav: Option<&Path>, audio: Option<&RecordedAudio>) -> Transcri
             ..Default::default()
         };
     };
+    // Scrawl de Nacho: la transcripción del modelo de Handy, que ya corrió mientras grababa.
+    #[cfg(windows)]
+    if let Some(handy) = audio.handy.take() {
+        let started = std::time::Instant::now();
+        match crate::audio::decode_wav_16k(&audio.wav_bytes).and_then(|pcm| handy.terminar(pcm)) {
+            Ok(transcript) => {
+                crate::capture::scrawl_log(format!(
+                    "Handy: {} palabras, {} ms de audio, cierre {} ms ({})",
+                    transcript.words.len(),
+                    audio.duration_ms,
+                    started.elapsed().as_millis(),
+                    transcript.source
+                ));
+                return transcript;
+            }
+            Err(error) => crate::capture::scrawl_log(format!(
+                "Handy: falló al terminar ({error:#}); transcribe Scrawl como siempre"
+            )),
+        }
+    }
     let live = audio.live.take();
     let engine = Engine::preferred();
     run(

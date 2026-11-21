@@ -2563,7 +2563,12 @@ impl ScrawlCoordinator {
         });
         start_metric("metal_open_ms", stage);
         let stage = Instant::now();
-        let audio_recorder = AudioRecorder::start().ok();
+        // Scrawl de Nacho: el overlay de Handy va arriba del monitor que se graba.
+        let point = (
+            (target.frame.x + target.frame.width / 2.0).round() as i32,
+            (target.frame.y + target.frame.height / 2.0).round() as i32,
+        );
+        let audio_recorder = AudioRecorder::start_on(Some(point)).ok();
         start_metric("audio_start_ms", stage);
         let stage = Instant::now();
         let screen_session = ScreenCaptureSession::start(

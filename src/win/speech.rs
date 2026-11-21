@@ -213,7 +213,7 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
 
 /// Loads ggml's CPU backend DLL for this CPU (beside `transcribe.dll`), once per process: the
 /// registry it fills isn't safe to change while another thread loads a model.
-fn init_backends() -> Result<()> {
+pub(crate) fn init_backends() -> Result<()> {
     static INIT: std::sync::OnceLock<std::result::Result<(), String>> = std::sync::OnceLock::new();
     INIT.get_or_init(|| {
         transcribe_cpp::disable_logging();
