@@ -1408,8 +1408,10 @@ impl Panel {
 fn updates_available() -> bool {
     #[cfg(target_os = "macos")]
     return crate::sparkle::available();
+    // Scrawl de Nacho: no ofrece actualizarse (una versión oficial pisaría la de Handy adentro);
+    // se rehace a mano con cada versión nueva (INFORME.md).
     #[cfg(not(target_os = "macos"))]
-    true
+    false
 }
 
 fn check_for_updates() {

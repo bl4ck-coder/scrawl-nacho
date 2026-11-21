@@ -3,7 +3,7 @@
 //!
 //! Ventana Win32 propia en capas (`UpdateLayeredWindow`, píxeles premultiplicados), dibujada a
 //! mano con ab_glyph a ~30 cuadros por segundo en su propio hilo:
-//! - arriba y centrada en el monitor que se graba, 4 px del borde (OVERLAY_TOP_OFFSET de Windows);
+//! - arriba y centrada en el monitor que se graba, debajo de la píldora de Scrawl (Handy: 4 px);
 //! - ventana de 400×120 (OVERLAY_STREAM_*), tarjeta de 392 px abierta, radio 16, borde de 1 px;
 //! - fila de control de 40 px: punto rosa que late, 9 barras de nivel, reloj; debajo el texto en
 //!   itálica de 15 px, interlineado 1,35, hasta 64 px de alto, con lo viejo desvaneciéndose arriba;
@@ -178,7 +178,9 @@ const LETRA: f32 = 15.0;
 const INTERLINEA: f32 = 1.35;
 const RADIO_ABIERTA: f32 = 16.0;
 const RADIO_CERRADA: f32 = 24.0;
-const BORDE_ARRIBA: f32 = 4.0;
+/// Handy lo pone a 4 px del borde, pero ahí está la píldora de grabación de Scrawl (medida: de 35
+/// a 77 px en 1920×1080 al 100 %), así que va justo debajo.
+const BORDE_ARRIBA: f32 = 84.0;
 const BARRAS: usize = 9;
 const CARGA_LENTA: Duration = Duration::from_millis(2000);
 

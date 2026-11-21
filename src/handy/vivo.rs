@@ -26,8 +26,12 @@ use crate::model::{TranscriptData, TranscriptSegment, WordTiming};
 /// Lo que alimenta Handy en vivo: cuadros de 512 muestras (32 ms).
 pub const CUADRO: usize = 512;
 const MUESTRAS_POR_MS: usize = 16;
-/// Cuánto espera `terminar` la cola del stream antes de abandonarlo. Normalmente son décimas.
-const ESPERA_FINAL: Duration = Duration::from_secs(45);
+/// Cuánto espera `terminar` la cola del stream antes de abandonarlo (y transcribir como siempre).
+/// En GPU son décimas; si hubo que repetir todo en CPU (~6 s por segundo de audio medido en la
+/// GTX 1050 Ti de Nacho) hace falta más: 45 s fijos + 8 s por segundo de audio.
+fn espera_final(muestras: usize) -> Duration {
+    Duration::from_secs(45 + 8 * (muestras / 16_000) as u64)
+}
 
 fn log(msg: impl AsRef<str>) {
     crate::capture::scrawl_log(format!("Handy: {}", msg.as_ref()));
@@ -97,12 +101,13 @@ impl Vivo {
     pub fn terminar(mut self, muestras: Vec<f32>) -> Result<TranscriptData> {
         self.esconder();
         let tx = self.final_tx.take().ok_or_else(|| anyhow!("ya terminado"))?;
+        let espera = espera_final(muestras.len());
         tx.send(muestras)
             .map_err(|_| anyhow!("el hilo de Handy ya no está"))?;
         let r = self
             .resultado
-            .recv_timeout(ESPERA_FINAL)
-            .map_err(|_| anyhow!("no terminó en {} s", ESPERA_FINAL.as_secs()))?;
+            .recv_timeout(espera)
+            .map_err(|_| anyhow!("no terminó en {} s", espera.as_secs()))?;
         if let Some(h) = self.hilo.take() {
             let _ = h.join();
         }
@@ -209,7 +214,7 @@ fn trabajar(
     let carga = Instant::now();
     let cargado = cargar(ruta, ajustes, false);
     let (crudo, backend, muestras_finales) = match cargado {
-        Ok(c) => match en_vivo(&c, samples, pantalla, final_rx, cancelar) {
+        Ok(c) => match en_vivo(carga, &c, samples, pantalla, final_rx, cancelar) {
             Ok((crudo, muestras)) => (crudo, c.backend, muestras),
             Err(Falla::Cancelado) => bail!("grabación cancelada"),
             Err(Falla::Error(e, muestras)) => {
@@ -242,6 +247,7 @@ enum Falla {
 }
 
 fn en_vivo(
+    inicio: Instant,
     c: &Cargado,
     samples: &Arc<Mutex<Vec<f32>>>,
     pantalla: &Arc<Mutex<Pantalla>>,
@@ -258,6 +264,8 @@ fn en_vivo(
     let mut fed = 0_usize;
     let mut buf = Vec::with_capacity(CUADRO * 64);
     let mut ultimo = String::new();
+    // SCRAWL_HANDY_TRAZA=1: anota cada cambio del texto en vivo (para medir la demora).
+    let traza = std::env::var_os("SCRAWL_HANDY_TRAZA").is_some();
     loop {
         if cancelar.load(Ordering::Acquire) {
             return Err(Falla::Cancelado);
@@ -291,7 +299,9 @@ fn en_vivo(
         {
             let s = samples.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if s.len() >= fed + CUADRO {
-                let hasta = fed + (s.len() - fed) / CUADRO * CUADRO;
+                // De a ~1 s por vuelta como mucho: si quedó atrasado (al cargar el modelo), el
+                // texto se va actualizando mientras se pone al día en vez de aparecer de golpe.
+                let hasta = fed + ((s.len() - fed) / CUADRO).min(32) * CUADRO;
                 buf.extend(s[fed..hasta].iter().copied().map(cuantizar));
             }
         }
@@ -310,6 +320,14 @@ fn en_vivo(
             let mut p = pantalla.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             p.texto = t.trim().to_string();
             p.oido_ms = (fed / MUESTRAS_POR_MS) as u64;
+            if traza {
+                log(format!(
+                    "vivo t={} ms oído={} ms: {}",
+                    inicio.elapsed().as_millis(),
+                    p.oido_ms,
+                    p.texto
+                ));
+            }
             ultimo = t;
         }
     }
