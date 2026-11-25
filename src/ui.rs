@@ -355,6 +355,87 @@ fn uncover_alpha(outer: f32, x: f32, w: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Scrawl de Nacho: lo que dice la píldora cuando el micrófono no manda nada.
+const AVISO_MIC: &str = "No te escucho: revisá la vincha";
+const MEDIDOR_BARRAS: usize = 4;
+const MEDIDOR_BARRA_W: f32 = 3.0;
+const MEDIDOR_GAP: f32 = 2.0;
+const MEDIDOR_ML: f32 = 6.0;
+const AVISO_ML: f32 = 8.0;
+const AVISO_PX: f32 = 8.0;
+const AVISO_COLOR: u32 = 0xffb340;
+
+/// Lo que ocupan, después del reloj, el medidor de nivel y (si va) el aviso.
+fn nivel_w(window: &Window, lectura: Option<crate::audio::Lectura>) -> f32 {
+    let Some(l) = lectura else {
+        return 0.0;
+    };
+    let medidor = MEDIDOR_ML
+        + MEDIDOR_BARRAS as f32 * MEDIDOR_BARRA_W
+        + (MEDIDOR_BARRAS - 1) as f32 * MEDIDOR_GAP;
+    let aviso = if l.aviso {
+        AVISO_ML + measure_text(window, AVISO_MIC, HUD_TEXT, FontWeight::SEMIBOLD) + 2.0 * AVISO_PX
+    } else {
+        0.0
+    };
+    medidor + aviso
+}
+
+/// Cuántas barras se prenden: −80, −60, −45 y −30 dBFS (la voz de Nacho anda por −50).
+fn barras_prendidas(dbfs: f32) -> usize {
+    [-80.0, -60.0, -45.0, -30.0].iter().filter(|&&t| dbfs > t).count()
+}
+
+/// El medidor (cuatro barritas) y, si no llega voz, el aviso. Va dentro del grupo del reloj.
+fn nivel_el(lectura: crate::audio::Lectura) -> Div {
+    let prendidas = barras_prendidas(lectura.dbfs);
+    let barras = (0..MEDIDOR_BARRAS).map(move |i| {
+        let alto = 4.0 + 3.0 * i as f32;
+        let color = if lectura.aviso {
+            with_alpha(AVISO_COLOR, 0.55)
+        } else if i < prendidas {
+            with_alpha(POSITIVE_COLOR, 0.95)
+        } else {
+            with_alpha(TEXT_COLOR, 0.18)
+        };
+        div()
+            .w(px(MEDIDOR_BARRA_W))
+            .h(px(alto))
+            .rounded(px(1.0))
+            .bg(color)
+    });
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .child(
+            div()
+                .ml(px(MEDIDOR_ML))
+                .h(px(13.0))
+                .flex()
+                .flex_none()
+                .items_end()
+                .gap(px(MEDIDOR_GAP))
+                .children(barras),
+        )
+        .when(lectura.aviso, |d| {
+            d.child(
+                div()
+                    .ml(px(AVISO_ML))
+                    .px(px(AVISO_PX))
+                    .h(px(CHIP_H - 6.0))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .rounded(px((CHIP_H - 6.0) / 2.0))
+                    .bg(with_alpha(AVISO_COLOR, 0.18))
+                    .text_color(rgb(AVISO_COLOR))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(AVISO_MIC),
+            )
+        })
+}
+
 /// Intrinsic outer width of the capsule for a phase, mirroring the layout in `HudPillWindow`.
 /// `chips`: a Recording capsule showing its switch chips.
 fn island_content_width(
@@ -365,6 +446,7 @@ fn island_content_width(
     chips: bool,
     completed_note: Option<&str>,
     routes: &[String],
+    nivel: f32,
 ) -> f32 {
     let divider = 1.0 + 2.0 * DIVIDER_MX;
     let inner = match phase {
@@ -387,6 +469,7 @@ fn island_content_width(
                     HUD_TEXT,
                     FontWeight::SEMIBOLD,
                 )
+                + nivel
                 + LEAD_TRAIL
                 + divider
                 + trail.iter().sum::<f32>()
@@ -682,6 +765,8 @@ struct ActiveRecording {
     bundle_dir: PathBuf,
     source: CaptureSource,
     _metal_overlay: Option<LaserOverlay>,
+    /// Scrawl de Nacho: el nivel del micrófono para la píldora (grabación de pantalla).
+    medidor: Option<crate::audio::Medidor>,
 }
 
 impl ActiveRecording {
@@ -2609,6 +2694,7 @@ impl ScrawlCoordinator {
             (target.frame.y + target.frame.height / 2.0).round() as i32,
         );
         let audio_recorder = AudioRecorder::start_on(Some(point)).ok();
+        let medidor = audio_recorder.as_ref().map(AudioRecorder::medidor);
         start_metric("audio_start_ms", stage);
         let stage = Instant::now();
         let screen_session = ScreenCaptureSession::start(
@@ -2639,6 +2725,7 @@ impl ScrawlCoordinator {
                 windows: window_log,
             },
             _metal_overlay: metal_overlay,
+            medidor,
         });
         self.present_recording_island(cx);
         start_metric("recording_start_ms", started);
@@ -2681,6 +2768,7 @@ impl ScrawlCoordinator {
             bundle_dir: PathBuf::new(),
             source: CaptureSource::Lab,
             _metal_overlay: None,
+            medidor: None,
         });
         self.present_recording_island(cx);
     }
@@ -2780,6 +2868,7 @@ impl ScrawlCoordinator {
             bundle_dir,
             source: CaptureSource::Phone(session),
             _metal_overlay: metal_overlay,
+            medidor: None,
         });
         self.present_recording_island(cx);
     }
@@ -3146,6 +3235,17 @@ impl Render for HudPillWindow {
         let highlight_prev = coord.highlight_prev;
         let highlight_p = ease_out_cubic(motion::age(coord.highlight_since) / HIGHLIGHT_FADE_S);
         let clock = format_clock(elapsed_ms);
+        // Scrawl de Nacho: el nivel del micrófono, solo mientras graba la pantalla.
+        let lectura = matches!(phase, IslandPhase::Recording)
+            .then(|| {
+                coord
+                    .active_recording
+                    .as_ref()
+                    .and_then(|r| r.medidor.as_ref())
+                    .map(crate::audio::Medidor::leer)
+            })
+            .flatten();
+        let nivel = nivel_w(window, lectura);
         let has_iphone = coord.iphone.is_some();
         let completed_note = coord.completed_note.clone();
         let routes = coord.route_chip_labels();
@@ -3175,6 +3275,7 @@ impl Render for HudPillWindow {
             chips,
             completed_note.as_deref(),
             &routes,
+            nivel,
         );
         let snap_initial_width =
             phase_age < 0.025 && matches!(phase, IslandPhase::Selecting { .. }) && opacity < 0.35;
@@ -3570,7 +3671,8 @@ impl Render for HudPillWindow {
                                 .w(px(clock_w))
                                 .font(tabular_font(FontWeight::SEMIBOLD))
                                 .child(clock),
-                        ),
+                        )
+                        .when_some(lectura, |d, l| d.child(nivel_el(l))),
                 )
                 .child(island_divider())
                 .child({
@@ -3579,6 +3681,7 @@ impl Render for HudPillWindow {
                     // far the springing right edge has uncovered it.
                     let trail_x0 = CHIP_H
                         + clock_w
+                        + nivel
                         + LEAD_TRAIL
                         + CHIP_GAP
                         + (1.0 + 2.0 * DIVIDER_MX)
@@ -5937,6 +6040,14 @@ mod tests {
             Some(SelectionMode::Iphone)
         );
         assert_eq!(SelectionMode::from_key("fullscreen"), None);
+    }
+
+    #[test]
+    fn medidor_prende_barras_con_la_voz_de_nacho() {
+        assert_eq!(barras_prendidas(-180.0), 0);
+        assert_eq!(barras_prendidas(-91.0), 0);
+        assert_eq!(barras_prendidas(-50.0), 2);
+        assert_eq!(barras_prendidas(-25.0), 4);
     }
 
     #[test]

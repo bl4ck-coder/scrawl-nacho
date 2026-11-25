@@ -183,6 +183,14 @@ impl AudioRecorder {
         Ok(stream)
     }
 
+    /// Scrawl de Nacho: el nivel del micrófono, para el medidor y el aviso de la píldora.
+    pub fn medidor(&self) -> Medidor {
+        Medidor {
+            samples: Arc::clone(&self.samples),
+            estado: Arc::default(),
+        }
+    }
+
     fn join_worker(&mut self) -> Result<()> {
         self.stop_sender.take();
         if let Some(worker) = self.worker.take() {
@@ -237,6 +245,82 @@ impl Drop for AudioRecorder {
     fn drop(&mut self) {
         let _ = self.join_worker();
     }
+}
+
+/// Scrawl de Nacho: por debajo de esto es silencio digital o casi (la vincha muteada o apagada
+/// graba −180 o −91 dBFS; la voz de Nacho anda por −50, con picos de −25).
+pub const SILENCIO_DBFS: f32 = -90.0;
+/// Cuánto silencio seguido desde el arranque hace falta para avisar «no te escucho».
+pub const AVISO_MS: u64 = 2_000;
+const VENTANA_MEDIDOR: usize = 800; // 50 ms a 16 kHz
+
+/// El nivel en dBFS (RMS) de `x`; −180 para silencio absoluto o nada.
+pub fn rms_dbfs(x: &[f32]) -> f32 {
+    if x.is_empty() {
+        return -180.0;
+    }
+    let p = x.iter().map(|s| f64::from(*s) * f64::from(*s)).sum::<f64>() / x.len() as f64;
+    (10.0 * p.max(1e-18).log10()) as f32
+}
+
+/// Mira el buffer de una grabación mientras crece: el nivel de los últimos 100 ms y si desde
+/// que arrancó no llegó nada por encima de `SILENCIO_DBFS`. Se clona barato (dos `Arc`).
+#[derive(Clone)]
+pub struct Medidor {
+    samples: Arc<Mutex<Vec<f32>>>,
+    estado: Arc<Mutex<EstadoMedidor>>,
+}
+
+#[derive(Default)]
+struct EstadoMedidor {
+    visto: usize,
+    oido: bool,
+    avisando: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lectura {
+    /// Nivel de los últimos 100 ms.
+    pub dbfs: f32,
+    /// «No te escucho»: pasaron `AVISO_MS` y todavía no llegó voz.
+    pub aviso: bool,
+}
+
+impl Medidor {
+    pub fn leer(&self) -> Lectura {
+        let Ok(mut e) = self.estado.lock() else {
+            return Lectura { dbfs: -180.0, aviso: false };
+        };
+        let (dbfs, n) = {
+            let Ok(s) = self.samples.lock() else {
+                return Lectura { dbfs: -180.0, aviso: false };
+            };
+            let n = s.len();
+            e.visto = e.visto.min(n);
+            while !e.oido && e.visto + VENTANA_MEDIDOR <= n {
+                if rms_dbfs(&s[e.visto..e.visto + VENTANA_MEDIDOR]) > SILENCIO_DBFS {
+                    e.oido = true;
+                }
+                e.visto += VENTANA_MEDIDOR;
+            }
+            (rms_dbfs(&s[n.saturating_sub(2 * VENTANA_MEDIDOR)..n]), n)
+        };
+        let aviso = aviso_microfono(e.oido, n);
+        if aviso != e.avisando {
+            e.avisando = aviso;
+            crate::capture::scrawl_log(if aviso {
+                "Micrófono: no te escucho (silencio en los primeros 2 s): aviso en la píldora"
+            } else {
+                "Micrófono: llegó voz, saco el aviso"
+            });
+        }
+        Lectura { dbfs, aviso }
+    }
+}
+
+/// El aviso va si pasaron `AVISO_MS` de audio y no hubo ninguna ventana de 50 ms con voz.
+pub fn aviso_microfono(oido: bool, muestras: usize) -> bool {
+    !oido && muestras as u64 >= AVISO_MS * u64::from(SAMPLE_RATE) / 1_000
 }
 
 /// `SCRAWL_AUDIO_FILE`: mete un WAV de 16 kHz mono en el buffer como si fuera el micrófono, de a
@@ -478,6 +562,53 @@ pub fn encode_wav_16k(samples_16k: &[f32]) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn medidor_con(muestras: Vec<f32>) -> Medidor {
+        Medidor {
+            samples: Arc::new(Mutex::new(muestras)),
+            estado: Arc::default(),
+        }
+    }
+
+    #[test]
+    fn silencio_digital_avisa_y_la_voz_lo_saca() {
+        // 1 s de cero: todavía no avisa.
+        let m = medidor_con(vec![0.0; 16_000]);
+        assert!(!m.leer().aviso);
+        // 2,5 s de cero: avisa.
+        m.samples.lock().unwrap().extend(vec![0.0; 24_000]);
+        let l = m.leer();
+        assert!(l.aviso);
+        assert!(l.dbfs <= -179.0);
+        // Llega voz a −50 dBFS (como la vincha de Nacho): el aviso se va y no vuelve.
+        let voz: Vec<f32> = (0..8_000).map(|i| 0.0045 * (i as f32 * 0.3).sin()).collect();
+        m.samples.lock().unwrap().extend(voz);
+        let l = m.leer();
+        assert!(!l.aviso);
+        assert!(l.dbfs > -60.0 && l.dbfs < -45.0, "{}", l.dbfs);
+        m.samples.lock().unwrap().extend(vec![0.0; 48_000]);
+        assert!(!m.leer().aviso, "una pausa después de hablar no avisa");
+    }
+
+    #[test]
+    fn casi_silencio_avisa_y_voz_baja_no() {
+        // −95 dBFS de ruido (vincha muteada que deja pasar algo): avisa.
+        let casi: Vec<f32> = (0..40_000).map(|i| if i % 2 == 0 { 1.8e-5 } else { -1.8e-5 }).collect();
+        assert!(medidor_con(casi).leer().aviso);
+        // Voz bajísima a −70 dBFS en el primer segundo: no avisa.
+        let mut baja: Vec<f32> = (0..16_000).map(|i| 3.2e-4 * (i as f32 * 0.2).sin()).collect();
+        baja.extend(vec![0.0; 24_000]);
+        assert!(!medidor_con(baja).leer().aviso);
+    }
+
+    #[test]
+    fn el_aviso_espera_dos_segundos() {
+        assert!(!aviso_microfono(false, 31_999));
+        assert!(aviso_microfono(false, 32_000));
+        assert!(!aviso_microfono(true, 320_000));
+        assert_eq!(rms_dbfs(&[]), -180.0);
+        assert!((rms_dbfs(&[0.5, -0.5]) - -6.02).abs() < 0.01);
+    }
     use std::time::Duration;
 
     #[test]
