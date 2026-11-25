@@ -137,29 +137,31 @@ pub fn transcribe(wav: Option<&Path>, audio: Option<&RecordedAudio>) -> Transcri
             ..Default::default()
         };
     };
-    // Scrawl de Nacho: la transcripción del modelo de Handy, que ya corrió mientras grababa.
+    // Scrawl de Nacho: si Handy está prendido (SCRAWL_HANDY=1) su texto en vivo queda solo de
+    // respaldo; el texto final es el de Whisper o, si no anda, el del motor de Scrawl.
     #[cfg(windows)]
-    if let Some(handy) = audio.handy.take() {
+    let handy = audio.handy.take().and_then(|handy| {
         let started = std::time::Instant::now();
         match crate::audio::decode_wav_16k(&audio.wav_bytes).and_then(|pcm| handy.terminar(pcm)) {
             Ok(transcript) => {
                 crate::capture::scrawl_log(format!(
-                    "Handy: {} palabras, {} ms de audio, cierre {} ms ({})",
+                    "Handy: {} palabras, {} ms de audio, cierre {} ms ({}), queda de respaldo",
                     transcript.words.len(),
                     audio.duration_ms,
                     started.elapsed().as_millis(),
                     transcript.source
                 ));
-                return transcript;
+                Some(transcript)
             }
-            Err(error) => crate::capture::scrawl_log(format!(
-                "Handy: falló al terminar ({error:#}); transcribe Scrawl como siempre"
-            )),
+            Err(error) => {
+                crate::capture::scrawl_log(format!("Handy: falló al terminar ({error:#})"));
+                None
+            }
         }
-    }
+    });
     let live = audio.live.take();
     let engine = Engine::preferred();
-    run(
+    let transcript = run(
         engine,
         || match engine {
             Engine::Apple => Ok(None),
@@ -170,7 +172,16 @@ pub fn transcribe(wav: Option<&Path>, audio: Option<&RecordedAudio>) -> Transcri
             live.and_then(|live| finish_live(live, audio))
                 .unwrap_or_else(|| apple(wav))
         },
-    )
+    );
+    #[cfg(windows)]
+    if transcript.words.is_empty()
+        && transcript.text.trim().is_empty()
+        && let Some(handy) = handy.filter(|h| !h.text.trim().is_empty())
+    {
+        crate::capture::scrawl_log("Sin texto de Whisper ni de Scrawl: queda el de Handy");
+        return handy;
+    }
+    transcript
 }
 
 /// The transcript made while recording, or `None` (logged) to transcribe the WAV instead.

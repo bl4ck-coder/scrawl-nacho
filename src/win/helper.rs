@@ -61,8 +61,14 @@ pub fn install_speech_model(
     crate::win::speech::install(line)
 }
 
-/// On-device transcription with measured word timings (Parakeet through `transcribe.cpp`).
+/// On-device transcription with measured word timings. Scrawl de Nacho: Whisper primero
+/// (`win::whisper`), y si no anda, Parakeet through `transcribe.cpp` con todo el audio. Lo usan
+/// el cierre de cada grabación y `scrawl retranscribe`.
 pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
+    let audio_ms = std::fs::metadata(audio).map_or(0, |m| m.len().saturating_sub(44) / 32);
+    if let Some(transcript) = crate::win::whisper::transcribir(audio, audio_ms) {
+        return Ok(transcript);
+    }
     crate::win::speech::transcribe(audio)
 }
 
