@@ -55,8 +55,8 @@ impl Vivo {
     /// Arranca sin bloquear: lee los ajustes de Handy (rápido) y deja el modelo cargándose en su
     /// hilo. `punto` = un punto del monitor que se graba (píxeles globales), para el overlay.
     pub fn arrancar(samples: Arc<Mutex<Vec<f32>>>, punto: Option<(i32, i32)>) -> Result<Self> {
-        if std::env::var_os("SCRAWL_HANDY_OFF").is_some() {
-            bail!("apagado con SCRAWL_HANDY_OFF");
+        if !super::prendido() {
+            bail!("apagado (se prende con SCRAWL_HANDY=1)");
         }
         let ajustes = super::leer_ajustes()?;
         let ruta = super::ruta_modelo(&ajustes.selected_model)?;

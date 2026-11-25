@@ -129,10 +129,11 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     let wav =
         std::fs::read(audio).with_context(|| format!("Could not read {}", audio.display()))?;
     let samples = crate::audio::decode_wav_16k(&wav)?;
-    // Scrawl de Nacho: SCRAWL_PARAKEET_PLAN=1 le pasa TODO el audio en pedazos de hasta 30 s
-    // cortados en silencios (PR #110), sin speech_islands. SCRAWL_PARAKEET_LANG=es cambia el
-    // idioma que se le pide (por defecto «en», como upstream).
-    if std::env::var_os("SCRAWL_PARAKEET_PLAN").is_some() {
+    // Scrawl de Nacho: por defecto le pasa TODO el audio en pedazos de hasta 30 s cortados en
+    // silencios (PR #110, `speech_plan`), sin speech_islands: con la vincha a −50 dB las islas
+    // dejaban afuera frases enteras (60 % de errores contra 2,5 %, INFORME.md).
+    // SCRAWL_PARAKEET_ISLAS=1 vuelve al camino de upstream, solo para medir.
+    if std::env::var_os("SCRAWL_PARAKEET_ISLAS").is_none() {
         return transcribe_plan(&path, &samples);
     }
     let duration_ms = samples.len() as u64 / KHZ;
@@ -156,7 +157,7 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     let mut session = model.session()?;
     let options = RunOptions {
         timestamps: TimestampKind::Word,
-        language: Some(idioma()),
+        language: idioma(),
         ..Default::default()
     };
     let mut texts = Vec::new();
@@ -217,12 +218,15 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     Ok(transcript)
 }
 
-/// El idioma que se le pide a Parakeet: `SCRAWL_PARAKEET_LANG`, si no «en» (upstream).
-fn idioma() -> String {
-    std::env::var("SCRAWL_PARAKEET_LANG")
+/// El idioma que se le pide a Parakeet: `SCRAWL_PARAKEET_LANG` («auto» = que detecte solo), si
+/// no «es». Sobre el oro, «es», «en» y «auto» dieron el mismo texto con el plan (INFORME.md).
+fn idioma() -> Option<String> {
+    let pedido = std::env::var("SCRAWL_PARAKEET_LANG")
         .ok()
-        .filter(|l| !l.trim().is_empty())
-        .unwrap_or_else(|| "en".into())
+        .map(|l| l.trim().to_owned())
+        .filter(|l| !l.is_empty())
+        .unwrap_or_else(|| "es".into());
+    (pedido != "auto").then_some(pedido)
 }
 
 /// El camino del PR #110 (`speech_plan`), igual a su `transcribe` salvo el idioma.
@@ -243,7 +247,7 @@ fn transcribe_plan(path: &Path, samples: &[f32]) -> Result<TranscriptData> {
     let mut session = model.session()?;
     let options = RunOptions {
         timestamps: TimestampKind::Word,
-        language: Some(idioma()),
+        language: idioma(),
         ..Default::default()
     };
     speech_plan::transcribe(samples, &plan, source, Some(name), |chunk| {

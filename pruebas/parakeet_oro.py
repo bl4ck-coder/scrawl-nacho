@@ -1,10 +1,10 @@
 """Parakeet (el motor propio de Scrawl) dentro del fork, sobre COPIAS de las 5 capturas del oro.
 
 Como medida/pr110.py del vigía, pero con el exe del repo y variables de entorno:
-  base      : camino de siempre (speech_islands, language=en)            -> como el oficial
-  plan-en   : SCRAWL_PARAKEET_PLAN=1 (todo el audio, pedazos del PR #110), language=en
-  plan-es   : SCRAWL_PARAKEET_PLAN=1 + SCRAWL_PARAKEET_LANG=es
-  islas-es  : speech_islands + SCRAWL_PARAKEET_LANG=es
+  base      : camino de upstream (speech_islands, language=en)  -> como el oficial
+  plan-es   : el de por defecto del fork (todo el audio en pedazos del PR #110, language=es)
+  plan-en   : el plan con language=en ; plan-auto: el plan sin idioma
+  islas-es  : speech_islands con language=es
 Los WAV salen de D:/mirror-brain-frio/voces-scrawl (las capturas reales ya no tienen audio.wav).
 Uso: python parakeet_oro.py <scrawl.exe> <carpeta salida> [variantes...]
 """
@@ -15,11 +15,12 @@ CAP = os.path.join(os.environ['LOCALAPPDATA'], 'Scrawl', 'captures')
 FRIO = 'D:/mirror-brain-frio/voces-scrawl'
 ORO = sorted(os.path.basename(f)[:-4] for f in glob.glob(
     'C:/Users/nachi/ObsidianVaults/mirror-brain/01-Projects/Design-Agent/herramientas/voz/medida/oro/*.txt'))
-VARIANTES = {
-    'fork-pk-base': {},
-    'fork-pk-plan-en': {'SCRAWL_PARAKEET_PLAN': '1'},
-    'fork-pk-plan-es': {'SCRAWL_PARAKEET_PLAN': '1', 'SCRAWL_PARAKEET_LANG': 'es'},
-    'fork-pk-islas-es': {'SCRAWL_PARAKEET_LANG': 'es'},
+VARIANTES = {  # Whisper apagado en todas: se mide solo el motor propio de Scrawl.
+    'fork-pk-base': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_ISLAS': '1', 'SCRAWL_PARAKEET_LANG': 'en'},
+    'fork-pk-plan-en': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_LANG': 'en'},
+    'fork-pk-plan-es': {'SCRAWL_WHISPER': '0'},
+    'fork-pk-plan-auto': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_LANG': 'auto'},
+    'fork-pk-islas-es': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_ISLAS': '1'},
 }
 
 

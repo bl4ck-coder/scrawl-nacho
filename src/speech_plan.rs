@@ -129,6 +129,7 @@ fn cuts(rms: &[f64], duration: u64) -> Vec<(u64, u64)> {
 /// What a recognizer made of one chunk.
 pub enum Heard {
     /// Text without times (Hex): its words are spread over the chunk's voiced spans.
+    #[cfg_attr(windows, allow(dead_code))] // Scrawl de Nacho: en Windows solo llega Parakeet, con tiempos.
     Text(String),
     /// Text with the times the recognizer measured, in milliseconds from the chunk's start
     /// (Windows' Parakeet). Without words, the text is spread as `Text` is.

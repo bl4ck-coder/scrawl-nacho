@@ -34,6 +34,13 @@ pub struct Ajustes {
     pub custom_filler_words: Option<Vec<String>>,
 }
 
+/// Handy está apagado por defecto (Nacho, 25/11: el texto final es de Whisper). `SCRAWL_HANDY=1`
+/// lo prende: texto en vivo en el overlay y su transcripción como respaldo. Apagado, no se lee
+/// su configuración ni se carga su modelo.
+pub fn prendido() -> bool {
+    std::env::var("SCRAWL_HANDY").is_ok_and(|v| matches!(v.trim(), "1" | "si" | "sí" | "true"))
+}
+
 pub fn settings_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("SCRAWL_HANDY_SETTINGS") {
         return Some(PathBuf::from(p));
