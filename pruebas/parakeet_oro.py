@@ -21,14 +21,20 @@ VARIANTES = {  # Whisper apagado en todas: se mide solo el motor propio de Scraw
     'fork-pk-plan-es': {'SCRAWL_WHISPER': '0'},
     'fork-pk-plan-auto': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_LANG': 'auto'},
     'fork-pk-islas-es': {'SCRAWL_WHISPER': '0', 'SCRAWL_PARAKEET_ISLAS': '1'},
+    'fork-whisper': {},  # el camino por defecto del fork: Whisper adentro
 }
 
 
 def a_formato(tr):
-    segs = []
-    for s in tr.get('segments', []):
-        ws = [w for w in tr.get('words', []) if s['t0'] - 20 <= w['t0'] <= s['t1'] + 20]
-        segs.append({'t0': s['t0'], 't1': s['t1'], 'text': s['text'], 'words': ws})
+    """Segmentos con sus palabras, cada palabra en UN solo segmento (el de t0 más cercano). Antes se
+    repartían por ventana de ±20 ms y una palabra en el borde de dos segmentos contaba doble."""
+    segs = [{'t0': s['t0'], 't1': s['t1'], 'text': s['text'], 'words': []} for s in tr.get('segments', [])]
+    for w in tr.get('words', []):
+        if not segs:
+            break
+        dentro = [s for s in segs if s['t0'] - 20 <= w['t0'] <= s['t1'] + 20]
+        s = min(dentro or segs, key=lambda s: abs(w['t0'] - (s['t0'] + s['t1']) / 2))
+        s['words'].append(w)
     return segs
 
 

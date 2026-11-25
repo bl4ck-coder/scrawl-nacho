@@ -13,7 +13,7 @@ $sh = New-Object -ComObject WScript.Shell
 $s = $sh.CreateShortcut($lnk)
 $s.TargetPath = $nacho
 $s.WorkingDirectory = Split-Path $nacho
-$s.Description = 'Scrawl de Nacho (con el modelo de Handy)'
+$s.Description = 'Scrawl de Nacho (Whisper adentro)'
 $s.Save()
 Start-Process -FilePath $nacho -WorkingDirectory (Split-Path $nacho)
 Start-Sleep -Seconds 2

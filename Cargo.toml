@@ -1,6 +1,6 @@
 [package]
 name = "scrawl"
-version = "0.3.14-nacho.1"
+version = "0.3.14-nacho.2"
 edition = "2024"
 default-run = "scrawl"
 license = "MIT"
