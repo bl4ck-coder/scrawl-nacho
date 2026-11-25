@@ -129,6 +129,12 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     let wav =
         std::fs::read(audio).with_context(|| format!("Could not read {}", audio.display()))?;
     let samples = crate::audio::decode_wav_16k(&wav)?;
+    // Scrawl de Nacho: SCRAWL_PARAKEET_PLAN=1 le pasa TODO el audio en pedazos de hasta 30 s
+    // cortados en silencios (PR #110), sin speech_islands. SCRAWL_PARAKEET_LANG=es cambia el
+    // idioma que se le pide (por defecto «en», como upstream).
+    if std::env::var_os("SCRAWL_PARAKEET_PLAN").is_some() {
+        return transcribe_plan(&path, &samples);
+    }
     let duration_ms = samples.len() as u64 / KHZ;
     let mut clips = crate::hex::plan_clips(&crate::audio::speech_islands(&samples), duration_ms);
     if clips.is_empty() && duration_ms >= 480 {
@@ -150,7 +156,7 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     let mut session = model.session()?;
     let options = RunOptions {
         timestamps: TimestampKind::Word,
-        language: Some("en".into()),
+        language: Some(idioma()),
         ..Default::default()
     };
     let mut texts = Vec::new();
@@ -209,6 +215,64 @@ pub fn transcribe(audio: &Path) -> Result<TranscriptData> {
     }
     transcript.text = texts.join(" ");
     Ok(transcript)
+}
+
+/// El idioma que se le pide a Parakeet: `SCRAWL_PARAKEET_LANG`, si no «en» (upstream).
+fn idioma() -> String {
+    std::env::var("SCRAWL_PARAKEET_LANG")
+        .ok()
+        .filter(|l| !l.trim().is_empty())
+        .unwrap_or_else(|| "en".into())
+}
+
+/// El camino del PR #110 (`speech_plan`), igual a su `transcribe` salvo el idioma.
+fn transcribe_plan(path: &Path, samples: &[f32]) -> Result<TranscriptData> {
+    use crate::speech_plan::{self, Heard, Plan};
+    let plan = Plan::new(samples);
+    let name = model_name(path);
+    let source = format!("parakeet:{name}");
+    if plan.chunks().is_empty() {
+        return Ok(TranscriptData {
+            source,
+            model: Some(name),
+            ..Default::default()
+        });
+    }
+    init_backends()?;
+    let model = Model::load(path).with_context(|| format!("Could not load {}", path.display()))?;
+    let mut session = model.session()?;
+    let options = RunOptions {
+        timestamps: TimestampKind::Word,
+        language: Some(idioma()),
+        ..Default::default()
+    };
+    speech_plan::transcribe(samples, &plan, source, Some(name), |chunk| {
+        let result = session.run(chunk, &options)?;
+        let ms = |ms: i64| ms.max(0) as u64;
+        Ok(Heard::Timed {
+            words: result
+                .words
+                .iter()
+                .filter(|word| !word.text.trim().is_empty())
+                .map(|word| WordTiming {
+                    t0: ms(word.t0_ms),
+                    t1: ms(word.t1_ms.max(word.t0_ms)),
+                    text: word.text.trim().to_owned(),
+                })
+                .collect(),
+            segments: result
+                .segments
+                .iter()
+                .filter(|s| !s.text.trim().is_empty())
+                .map(|s| TranscriptSegment {
+                    t0: ms(s.t0_ms),
+                    t1: ms(s.t1_ms.max(s.t0_ms)),
+                    text: s.text.trim().to_owned(),
+                })
+                .collect(),
+            text: result.text,
+        })
+    })
 }
 
 /// Loads ggml's CPU backend DLL for this CPU (beside `transcribe.dll`), once per process: the
