@@ -22,7 +22,7 @@ foreach ($f in 'MSVCP140.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll') {
 # Whisper adentro: el script que corre con el venv del vigía (src/win/whisper.rs lo busca al lado del exe).
 $wdir = Join-Path $dest 'whisper'
 New-Item -ItemType Directory -Force -Path $wdir | Out-Null
-Copy-Item -Force (Join-Path (Join-Path $repo 'whisper') 'transcribir.py') $wdir
+Copy-Item -Force (Join-Path (Join-Path $repo 'whisper') '*.py') $wdir
 Copy-Item -Force (Join-Path $repo 'volver-al-oficial.ps1') $dest
 Copy-Item -Force (Join-Path $repo 'usar-nacho.ps1') $dest
 @"

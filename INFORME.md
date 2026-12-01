@@ -51,7 +51,7 @@ Desde que se aprieta el atajo para cortar hasta `finish timings`. El audio entra
 
 ## 3. Aviso de micrófono en la píldora
 
-Capturas en `docs/aviso/` (las originales están en `scratch/scn/aviso/`). Todas las revisé con visión.
+Las capturas quedaron fuera del repo público porque muestran mi pantalla (están en `scratch/scn/aviso/`). Todas las revisé con visión.
 
 - `silencio-visible.png` (WAV de silencio, píldora visible a propósito con `SCRAWL_SHOW_OWN_WINDOWS=1`):
   - A 1 s: reloj y 4 barritas grises, sin aviso.

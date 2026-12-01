@@ -7,3 +7,4 @@
 /artifacts
 /*.scrawl
 /native/transcribe-0.4.2/bin/*.dll
+__pycache__/

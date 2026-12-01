@@ -1,3 +1,69 @@
+# Scrawl de Nacho (fork para Windows)
+
+Fork personal de [kitlangton/scrawl](https://github.com/kitlangton/scrawl) (v0.3.14) con tres
+arreglos para dictar en español en Windows. La rama con los cambios es **`nacho`**; `main` sigue
+igual a upstream. Más abajo está el README original.
+
+## Qué cambia
+
+| | Scrawl oficial | Este fork |
+|---|---|---|
+| Errores por palabra, con mi voz en español (5 grabaciones, 906 palabras) | 60,1 % | **1,1 %** (Whisper) · 2,5 % si Whisper no está |
+| Texto bueno | — | apenas cortás la grabación |
+| Micrófono muteado | graba silencio sin avisar | la píldora dice «No te escucho» a los 2 s |
+
+1. **Motor propio con todo el audio** (`src/speech_plan.rs`, del
+   [PR #110](https://github.com/kitlangton/scrawl/pull/110)). Upstream le pasa a Parakeet solo las
+   «islas» de voz, y con mi voz en español se equivoca en 6 de cada 10 palabras. Acá recibe todo el
+   audio en pedazos de hasta 30 s cortados en silencios, con idioma «es». Pasa de 60 % a 2,5 % de
+   errores.
+   - `SCRAWL_PARAKEET_ISLAS=1` vuelve al camino de upstream.
+   - `SCRAWL_PARAKEET_LANG=en|auto` cambia el idioma.
+2. **Whisper al cortar** (`src/win/whisper.rs` + `whisper/`). Cuando cortás, Scrawl corre
+   faster-whisper `large-v3-turbo` (GPU si hay 1,3 GB libres, si no CPU) y usa ese texto para los
+   cuadros, `summary.md` y el portapapeles: 1,1 % de errores.
+   - Si Whisper falla o tarda más del tope (45 s + 0,9 s por segundo de audio), queda el texto del
+     motor propio. La captura nunca se pierde.
+   - Cierre medido en una GTX 1050 Ti: 8 s para 15 s de audio, 14 s para 1 min, 21 s para 3 min.
+   - `SCRAWL_WHISPER=0` lo apaga.
+3. **Aviso de micrófono** (`src/audio.rs`, `src/ui.rs`). La píldora muestra un medidor de 4
+   barritas. Si en los primeros 2 s ninguna ventana de 50 ms pasa los −90 dBFS, aparece
+   «No te escucho: revisá la vincha». La píldora no sale en la grabación.
+
+También trae, apagado salvo `SCRAWL_HANDY=1`, el modelo de [Handy](https://github.com/cjpais/Handy)
+para texto en vivo (`src/handy/`).
+
+Las mediciones completas están en [`INFORME.md`](INFORME.md), y lo que falta, en
+[`ESTADO.md`](ESTADO.md).
+
+## Usarlo
+
+Solo Windows x64. No hay binario publicado: se compila.
+
+1. **Compilar.** Necesita Rust, MSVC (VS Build Tools), el Windows SDK y las DLL de
+   transcribe.cpp 0.4.2 (`gh release download v0.4.2 -R handy-computer/transcribe.cpp`, ver
+   [`native/transcribe-0.4.2/LEEME.md`](native/transcribe-0.4.2/LEEME.md)).
+   [`compilar.cmd`](compilar.cmd) tiene las rutas de mi PC: cambialas por las tuyas.
+2. **Whisper.** Armá un venv en `%LOCALAPPDATA%\voz-scrawl\venv`:
+   ```bat
+   python -m venv %LOCALAPPDATA%\voz-scrawl\venv
+   %LOCALAPPDATA%\voz-scrawl\venv\Scripts\pip install -r whisper\requirements.txt
+   ```
+   Otro python u otro script: `SCRAWL_WHISPER_PY` y `SCRAWL_WHISPER_SCRIPT`. El vocabulario que se le
+   pasa a Whisper está pensado para mi uso; se cambia con `SCRAWL_WHISPER_PROMPT` y el idioma con
+   `SCRAWL_WHISPER_LANG`.
+3. **Instalar.** [`instalar.ps1`](instalar.ps1) copia la build al lado del Scrawl oficial sin
+   tocarlo. [`usar-nacho.ps1`](usar-nacho.ps1) y [`volver-al-oficial.ps1`](volver-al-oficial.ps1)
+   cambian cuál arranca. Las rutas (`C:\Users\nachi\Apps\…`) son las mías: editalas.
+
+Pruebas: `probar.cmd` (463 pasan).
+
+## Licencia
+
+MIT, la misma de upstream ([`LICENSE`](LICENSE)). `third_party/handy/` es de Handy (MIT, su
+`LICENSE` al lado) y `native/transcribe-0.4.2/licenses/` trae las de transcribe.cpp.
+
+---
 # Scrawl
 
 Show an agent a problem instead of describing it.
